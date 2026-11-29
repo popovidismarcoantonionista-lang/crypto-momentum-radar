@@ -29,6 +29,7 @@ import {
   type BlockStatus,
   type ExecutionRecord,
   type Check,
+  MAX_BOOK_AGE_MS,
 } from "@/lib/paper";
 import { leadLag } from "@/lib/leadlag";
 import { growthExit, proportionalHand } from "@/lib/growth";
@@ -327,6 +328,7 @@ export function useTradingEngine(
   const refreshBook = useCallback(
     async (symbol: string) => {
       const snapshot = await getGateBookSnapshot({ data: symbol });
+      const receivedAt = Date.now();
       const previous = gate.market.current[symbol];
       if (!snapshot.bids.length || !snapshot.asks.length)
         throw new Error("Par sem livro atualizado no scanner; operação mantida sem execução.");
@@ -338,9 +340,9 @@ export function useTradingEngine(
         klines: previous?.klines ?? [],
         bids: snapshot.bids,
         asks: snapshot.asks,
-        bookTime: snapshot.bookTime,
+        bookTime: receivedAt,
         ...(snapshot.rules
-          ? { rules: { ...snapshot.rules, fetchedAt: snapshot.bookTime } }
+          ? { rules: { ...snapshot.rules, fetchedAt: receivedAt } }
           : previous?.rules
             ? { rules: previous.rules }
             : {}),
@@ -635,7 +637,7 @@ export function useTradingEngine(
       for (const pos of [...ledger.positions]) {
         const mkt = gate.market.current[pos.id];
         const bid = mkt?.bids[0]?.[0];
-        if (!bid || !mkt?.bookTime || now - mkt.bookTime >= 10_000 || busy.current) continue;
+        if (!bid || !mkt?.bookTime || now - mkt.bookTime >= MAX_BOOK_AGE_MS || busy.current) continue;
         if (pos.pendingExit && !pos.real) {
           void closePosition(pos.id, pos.pendingExit);
           closedAny = true;

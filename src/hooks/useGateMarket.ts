@@ -18,13 +18,15 @@ export function useGateMarket(intervalSeconds: number) {
       inFlight.current = true;
       try {
         const result = await getGateMarket();
+        // Stamp with the browser clock: server and browser clocks may differ by seconds.
+        const receivedAt = Date.now();
         if (!active) return;
         const next: Record<string, JevMarket> = {};
         for (const item of result.markets) {
           const previous = market.current[item.symbol];
           next[item.symbol] =
             item.klines.length && item.bids.length && item.asks.length
-              ? { ...item, bookTime: result.fetchedAt }
+              ? { ...item, bookTime: receivedAt }
               : { ...item, klines: previous?.klines ?? [], bids: [], asks: [] };
         }
         market.current = next;

@@ -4,7 +4,7 @@ export const PAPER_FEE = 0.001;
 export const MIN_VOLUME = 300_000;
 export const MAX_SPREAD = 0.0015;
 export const DEFAULT_LATENCY_MS = 400;
-export const MAX_BOOK_AGE_MS = 10_000;
+export const MAX_BOOK_AGE_MS = 20_000;
 export type PairRules = {
   minQuote: number;
   minBase: number;
