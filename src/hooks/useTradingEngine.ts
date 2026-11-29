@@ -595,7 +595,7 @@ export function useTradingEngine(
         const analysis = scoreDex(pair, proportionalHand(ledger.cash, settings.allocation));
         list.push({
           id: pair.id,
-          label: `${pair.symbol}/${pair.chain === "solana" ? "SOL" : "BASE"}`,
+          label: `${pair.symbol} · ${pair.chain.toUpperCase()}`,
           source: "DEX",
           price: pair.price,
           change: pair.ch5m,
@@ -951,7 +951,10 @@ export function useTradingEngine(
       return;
     }
     if (patch.real && !activeKeys()) {
-      log("warn", `Conecte a ${state.settings.exchange === "MEXC" ? "MEXC" : "Gate.io"} antes de selecionar dinheiro real.`);
+      log(
+        "warn",
+        `Conecte a ${state.settings.exchange === "MEXC" ? "MEXC" : "Gate.io"} antes de selecionar dinheiro real.`,
+      );
       return;
     }
     const next = {

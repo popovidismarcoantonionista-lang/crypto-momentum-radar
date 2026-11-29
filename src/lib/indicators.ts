@@ -7,6 +7,7 @@ export type DexPair = {
   id: string;
   chain: string;
   address: string;
+  tokenAddress?: string;
   symbol: string;
   name: string;
   url: string;
