@@ -574,12 +574,24 @@ function DexScanner({ engine }: { engine: ReturnType<typeof useTradingEngine> })
   return (
     <>
       <p className="mb-2 text-[10px] text-muted-foreground">
-        Solana e Base · atualização 15s · liquidez mínima $50k · somente monitoramento
+        Novos tokens multi-chain · DEX Screener · segurança desconhecida não libera operação
       </p>
+      {engine.dexError && (
+        <p
+          role="status"
+          className="mb-2 rounded-md border border-sell/30 bg-sell/10 p-2 text-[10px] text-sell"
+        >
+          {engine.dexError} · mantendo os últimos dados recebidos.
+        </p>
+      )}
       <ul className="-mx-2 max-h-[540px] space-y-1 overflow-y-auto">
         {pairs.length === 0 && (
           <li className="p-4 text-center text-xs text-muted-foreground">
-            Buscando lançamentos na DexScreener...
+            {engine.dexError
+              ? "Não foi possível carregar tokens agora."
+              : engine.dexLastUpdate
+                ? "Nenhum token recente disponível no momento."
+                : "Buscando tokens recentes no DEX Screener..."}
           </li>
         )}
         {pairs.map((candidate) => (
