@@ -1,3 +1,4 @@
+import { useTokenStages, type Stages } from "@/hooks/useTokenStages";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -251,6 +252,7 @@ function Dashboard() {
                   DexScreener
                 </button>
               </div>
+              <TokenStages />
               {scannerTab === "GATE" ? (
                 <GateScanner engine={engine} />
               ) : (
@@ -529,6 +531,41 @@ function GateScanner({ engine }: { engine: ReturnType<typeof useTradingEngine> }
         })}
       </ul>
     </>
+  );
+}
+
+function TokenStages() {
+  const { stages, error, updatedAt } = useTokenStages();
+  const [tab, setTab] = useState<keyof Stages>("born");
+  const labels: Record<keyof Stages, string> = { born: "Nasceram agora", growing: "Crescendo", consolidated: "Consolidados" };
+  const list = stages[tab];
+  const money = (n: number) => (n >= 1e6 ? `$${(n / 1e6).toFixed(1)}M` : `$${(n / 1e3).toFixed(0)}k`);
+  const age = (h: number) => (h < 1 ? `${Math.round(h * 60)}min` : h < 48 ? `${h.toFixed(0)}h` : `${(h / 24).toFixed(0)}d`);
+  return (
+    <div className="mb-3 rounded-lg border p-2">
+      <div className="mb-2 grid grid-cols-3 gap-1">
+        {(Object.keys(labels) as (keyof Stages)[]).map((k) => (
+          <button key={k} onClick={() => setTab(k)} className={`rounded-md px-1 py-1.5 text-[10px] font-bold ${tab === k ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>
+            {labels[k]} ({stages[k].length})
+          </button>
+        ))}
+      </div>
+      <ul className="max-h-60 space-y-1 overflow-y-auto">
+        {list.length === 0 && (
+          <li className="p-3 text-center text-xs text-muted-foreground">{error || (updatedAt ? "Nenhum token nesta fase agora." : "Carregando tokens...")}</li>
+        )}
+        {list.map((t) => (
+          <li key={t.id}>
+            <a href={t.url} target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded px-1 py-1 text-xs hover:bg-muted">
+              <span className="flex-1 truncate font-semibold">{t.symbol}<span className="ml-1 text-[9px] uppercase text-muted-foreground">{t.network}</span></span>
+              <span className="num text-[9px] text-muted-foreground">{age(t.ageHours)} · {money(t.liquidity)}</span>
+              <span className={`num w-14 text-right text-[10px] ${t.ch24h >= 0 ? "text-buy" : "text-sell"}`}>{t.ch24h.toFixed(1)}%</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-1 text-[9px] text-muted-foreground">Fonte GeckoTerminal · somente monitoramento · atualiza a cada 60s</p>
+    </div>
   );
 }
 
