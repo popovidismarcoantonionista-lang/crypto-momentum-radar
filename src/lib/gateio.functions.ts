@@ -205,14 +205,12 @@ async function loadRules(symbols?: string[]) {
 
 export const getGateMarket = createServerFn({ method: "GET" }).handler(
   async (): Promise<GateMarketResponse> => {
-    const [tickers, brlResult] = await Promise.all([
-      publicGet<Ticker[]>("/spot/tickers"),
-      fetch("https://api.binance.com/api/v3/ticker/price?symbol=USDTBRL")
-        .then((r) => r.json())
-        .then((r: { price?: string }) => Number(r.price) || 5.88)
-        .catch(() => 5.88),
-    ]);
+    const tickers = await publicGet<Ticker[]>("/spot/tickers");
     const available = new Map(tickers.map((ticker) => [ticker.currency_pair, ticker]));
+    const directBrlRate = Number(available.get("USDT_BRL")?.last);
+    const inverseBrlRate = Number(available.get("BRL_USDT")?.last);
+    const brlResult =
+      (directBrlRate > 0 ? directBrlRate : inverseBrlRate > 0 ? 1 / inverseBrlRate : 0) || 5.88;
     const liquidUsdt = tickers.filter(
       (ticker) =>
         ticker.currency_pair.endsWith("_USDT") &&
