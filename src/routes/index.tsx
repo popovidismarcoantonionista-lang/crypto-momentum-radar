@@ -28,16 +28,17 @@ import { Card, CandleChart, Gauge, Reasons } from "@/components/bot/Widgets";
 import { SettingsModal } from "@/components/bot/SettingsModal";
 import { testGateConnection } from "@/lib/gateio.functions";
 import { testMexcConnection } from "@/lib/mexc.functions";
+import { testBinanceConnection } from "@/lib/binance.functions";
 import type { GateCredentials, GateOrder } from "@/lib/gateio";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "IA Jev Trading Bot — Gate.io & Memecoins" },
+      { title: "IA Jev Trading Bot — Gate.io, Binance e MEXC" },
       {
         name: "description",
         content:
-          "Robô automático IA Jev para Gate.io com scanner de memecoins, gestão de risco, trailing stop e radar DexScreener.",
+          "Robô IA Jev com scanner Gate.io e execução Spot configurável na Gate.io, Binance ou MEXC, além de gestão de risco e radar DexScreener.",
       },
       { property: "og:title", content: "IA Jev Trading Bot" },
       {
@@ -60,15 +61,26 @@ const brl = (value: number) =>
 function Dashboard() {
   const [credentials, setCredentials] = useState<GateCredentials | null>(null);
   const [mexcCredentials, setMexcCredentials] = useState<GateCredentials | null>(null);
+  const [binanceCredentials, setBinanceCredentials] = useState<GateCredentials | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [scannerTab, setScannerTab] = useState<"GATE" | "DEX">("GATE");
-  const engine = useTradingEngine(credentials, mexcCredentials);
+  const engine = useTradingEngine(credentials, mexcCredentials, binanceCredentials);
   const balance = engine.settings.real ? engine.realBalance : engine.paperBalance;
   const goal = engine.dayStart * (engine.settings.dailyGoalPct / 100);
   const goalProgress = Math.max(0, Math.min(100, goal > 0 ? (engine.dayPnl / goal) * 100 : 0));
   const positions = engine.positions;
-  const activeExchange = engine.settings.exchange === "MEXC" ? "MEXC" : "Gate.io";
-  const activeCreds = engine.settings.exchange === "MEXC" ? mexcCredentials : credentials;
+  const activeExchange =
+    engine.settings.exchange === "MEXC"
+      ? "MEXC"
+      : engine.settings.exchange === "BINANCE"
+        ? "Binance"
+        : "Gate.io";
+  const activeCreds =
+    engine.settings.exchange === "MEXC"
+      ? mexcCredentials
+      : engine.settings.exchange === "BINANCE"
+        ? binanceCredentials
+        : credentials;
 
   const handleTestGate = async (keys: GateCredentials) => {
     const result = await testGateConnection({ data: { credentials: keys } });
@@ -84,6 +96,14 @@ function Dashboard() {
       setMexcCredentials(keys);
       if (engine.settings.exchange === "MEXC") engine.updateRealBalance(result.available);
     } else setMexcCredentials(null);
+    return result;
+  };
+  const handleTestBinance = async (keys: GateCredentials) => {
+    const result = await testBinanceConnection({ data: { credentials: keys } });
+    if (result.ok) {
+      setBinanceCredentials(keys);
+      if (engine.settings.exchange === "BINANCE") engine.updateRealBalance(result.available);
+    } else setBinanceCredentials(null);
     return result;
   };
 
@@ -324,7 +344,11 @@ function Dashboard() {
                 }
               />
             </Card>
-            <OrderStatus order={engine.order} real={engine.settings.real} />
+            <OrderStatus
+              order={engine.order}
+              real={engine.settings.real}
+              exchange={activeExchange}
+            />
             <LogTerminal logs={engine.logs} />
           </div>
 
@@ -408,6 +432,7 @@ function Dashboard() {
         onSettings={engine.updateSettings}
         onTestGate={handleTestGate}
         onTestMexc={handleTestMexc}
+        onTestBinance={handleTestBinance}
         realBalance={engine.realBalance}
       />
     </div>
@@ -537,34 +562,62 @@ function GateScanner({ engine }: { engine: ReturnType<typeof useTradingEngine> }
 function TokenStages() {
   const { stages, error, updatedAt } = useTokenStages();
   const [tab, setTab] = useState<keyof Stages>("born");
-  const labels: Record<keyof Stages, string> = { born: "Nasceram agora", growing: "Crescendo", consolidated: "Consolidados" };
+  const labels: Record<keyof Stages, string> = {
+    born: "Nasceram agora",
+    growing: "Crescendo",
+    consolidated: "Consolidados",
+  };
   const list = stages[tab];
-  const money = (n: number) => (n >= 1e6 ? `$${(n / 1e6).toFixed(1)}M` : `$${(n / 1e3).toFixed(0)}k`);
-  const age = (h: number) => (h < 1 ? `${Math.round(h * 60)}min` : h < 48 ? `${h.toFixed(0)}h` : `${(h / 24).toFixed(0)}d`);
+  const money = (n: number) =>
+    n >= 1e6 ? `$${(n / 1e6).toFixed(1)}M` : `$${(n / 1e3).toFixed(0)}k`;
+  const age = (h: number) =>
+    h < 1 ? `${Math.round(h * 60)}min` : h < 48 ? `${h.toFixed(0)}h` : `${(h / 24).toFixed(0)}d`;
   return (
     <div className="mb-3 rounded-lg border p-2">
       <div className="mb-2 grid grid-cols-3 gap-1">
         {(Object.keys(labels) as (keyof Stages)[]).map((k) => (
-          <button key={k} onClick={() => setTab(k)} className={`rounded-md px-1 py-1.5 text-[10px] font-bold ${tab === k ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>
+          <button
+            key={k}
+            onClick={() => setTab(k)}
+            className={`rounded-md px-1 py-1.5 text-[10px] font-bold ${tab === k ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}
+          >
             {labels[k]} ({stages[k].length})
           </button>
         ))}
       </div>
       <ul className="max-h-60 space-y-1 overflow-y-auto">
         {list.length === 0 && (
-          <li className="p-3 text-center text-xs text-muted-foreground">{error || (updatedAt ? "Nenhum token nesta fase agora." : "Carregando tokens...")}</li>
+          <li className="p-3 text-center text-xs text-muted-foreground">
+            {error || (updatedAt ? "Nenhum token nesta fase agora." : "Carregando tokens...")}
+          </li>
         )}
         {list.map((t) => (
           <li key={t.id}>
-            <a href={t.url} target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded px-1 py-1 text-xs hover:bg-muted">
-              <span className="flex-1 truncate font-semibold">{t.symbol}<span className="ml-1 text-[9px] uppercase text-muted-foreground">{t.network}</span></span>
-              <span className="num text-[9px] text-muted-foreground">{age(t.ageHours)} · {money(t.liquidity)}</span>
-              <span className={`num w-14 text-right text-[10px] ${t.ch24h >= 0 ? "text-buy" : "text-sell"}`}>{t.ch24h.toFixed(1)}%</span>
+            <a
+              href={t.url}
+              target="_blank"
+              rel="noreferrer"
+              className="flex items-center gap-2 rounded px-1 py-1 text-xs hover:bg-muted"
+            >
+              <span className="flex-1 truncate font-semibold">
+                {t.symbol}
+                <span className="ml-1 text-[9px] uppercase text-muted-foreground">{t.network}</span>
+              </span>
+              <span className="num text-[9px] text-muted-foreground">
+                {age(t.ageHours)} · {money(t.liquidity)}
+              </span>
+              <span
+                className={`num w-14 text-right text-[10px] ${t.ch24h >= 0 ? "text-buy" : "text-sell"}`}
+              >
+                {t.ch24h.toFixed(1)}%
+              </span>
             </a>
           </li>
         ))}
       </ul>
-      <p className="mt-1 text-[9px] text-muted-foreground">Fonte GeckoTerminal · somente monitoramento · atualiza a cada 60s</p>
+      <p className="mt-1 text-[9px] text-muted-foreground">
+        Fonte GeckoTerminal · somente monitoramento · atualiza a cada 60s
+      </p>
     </div>
   );
 }
@@ -748,7 +801,15 @@ function OpenPositions({ engine }: { engine: ReturnType<typeof useTradingEngine>
   );
 }
 
-function OrderStatus({ order, real }: { order: GateOrder | null; real: boolean }) {
+function OrderStatus({
+  order,
+  real,
+  exchange,
+}: {
+  order: GateOrder | null;
+  real: boolean;
+  exchange: string;
+}) {
   const tone =
     order?.status === "CLOSED / EXECUTADA"
       ? "text-buy"
@@ -799,7 +860,8 @@ function OrderStatus({ order, real }: { order: GateOrder | null; real: boolean }
         </>
       ) : (
         <p className="text-xs text-muted-foreground">
-          O ID, status de execução, preço médio, taxa e eventual recusa da Gate.io aparecerão aqui.
+          O ID, status de execução, preço médio, taxa e eventual recusa da {exchange} aparecerão
+          aqui.
         </p>
       )}
     </Card>

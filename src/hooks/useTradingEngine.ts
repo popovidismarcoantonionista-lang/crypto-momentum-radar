@@ -4,6 +4,7 @@ import { useGateEvents } from "./useGateEvents";
 import { useDexRadar } from "./useDexRadar";
 import { getGateBookSnapshot, getGateOrder, placeGateOrder } from "@/lib/gateio.functions";
 import { getMexcOrder, placeMexcOrder } from "@/lib/mexc.functions";
+import { getBinanceOrder, placeBinanceOrder } from "@/lib/binance.functions";
 import type { GateCredentials, GateOrder } from "@/lib/gateio";
 import { scoreDex, type Kline, type Reason } from "@/lib/indicators";
 import {
@@ -35,7 +36,11 @@ import { leadLag } from "@/lib/leadlag";
 import { growthExit, proportionalHand } from "@/lib/growth";
 import { useFiscalMonitor } from "@/hooks/useFiscalMonitor";
 
-export type Settings = JevSettings & { real: boolean; lock: string; exchange: "GATE" | "MEXC" };
+export type Settings = JevSettings & {
+  real: boolean;
+  lock: string;
+  exchange: "GATE" | "MEXC" | "BINANCE";
+};
 export type Position = {
   id: string;
   label: string;
@@ -141,6 +146,7 @@ const fresh = (): Store => ({
 export function useTradingEngine(
   credentials: GateCredentials | null,
   mexcCredentials: GateCredentials | null = null,
+  binanceCredentials: GateCredentials | null = null,
 ) {
   const store = useRef<Store>(fresh());
   const [, setTick] = useState(0);
@@ -152,10 +158,18 @@ export function useTradingEngine(
   const busy = useRef(false);
   const gateKeys = useRef(credentials);
   const mexcKeys = useRef(mexcCredentials);
+  const binanceKeys = useRef(binanceCredentials);
   gateKeys.current = credentials;
   mexcKeys.current = mexcCredentials;
-  const activeKeys = () =>
-    store.current.settings.exchange === "MEXC" ? mexcKeys.current : gateKeys.current;
+  binanceKeys.current = binanceCredentials;
+  const activeKeys = () => {
+    const exchange = store.current.settings.exchange;
+    return exchange === "MEXC"
+      ? mexcKeys.current
+      : exchange === "BINANCE"
+        ? binanceKeys.current
+        : gateKeys.current;
+  };
   const lastScan = useRef("");
   const blocked = useRef(new Map<string, string>());
   const gate = useGateMarket(5);
@@ -216,7 +230,10 @@ export function useTradingEngine(
             ...fresh().settings,
             ...parsed.settings,
             handMode: "percent",
-            exchange: parsed.settings?.exchange === "MEXC" ? "MEXC" : "GATE",
+            exchange:
+              parsed.settings?.exchange === "MEXC" || parsed.settings?.exchange === "BINANCE"
+                ? parsed.settings.exchange
+                : "GATE",
             weights: { ...DEFAULT_JEV_SETTINGS.weights, ...parsed.settings?.weights },
           },
           paper: migrateLedger(parsed.paper),
@@ -382,7 +399,12 @@ export function useTradingEngine(
             log("warn", "Reconecte suas chaves para vender; posição mantida.");
             return;
           }
-          const placeOrder = settings.exchange === "MEXC" ? placeMexcOrder : placeGateOrder;
+          const placeOrder =
+            settings.exchange === "MEXC"
+              ? placeMexcOrder
+              : settings.exchange === "BINANCE"
+                ? placeBinanceOrder
+                : placeGateOrder;
           const response = await placeOrder({
             data: { credentials: creds, symbol: position.id, side: "sell", amount: fill.quantity },
           });
@@ -397,7 +419,7 @@ export function useTradingEngine(
             response.order.averagePrice <= 0
           ) {
             position.orderId = response.order.orderId;
-            position.pendingExit = "Ordem real pendente; confira a Gate.io";
+            position.pendingExit = `Ordem real pendente; confira a ${settings.exchange === "BINANCE" ? "Binance" : settings.exchange === "MEXC" ? "MEXC" : "Gate.io"}.`;
             setRun(false);
             log("warn", position.pendingExit);
             return;
@@ -637,7 +659,8 @@ export function useTradingEngine(
       for (const pos of [...ledger.positions]) {
         const mkt = gate.market.current[pos.id];
         const bid = mkt?.bids[0]?.[0];
-        if (!bid || !mkt?.bookTime || now - mkt.bookTime >= MAX_BOOK_AGE_MS || busy.current) continue;
+        if (!bid || !mkt?.bookTime || now - mkt.bookTime >= MAX_BOOK_AGE_MS || busy.current)
+          continue;
         if (pos.pendingExit && !pos.real) {
           void closePosition(pos.id, pos.pendingExit);
           closedAny = true;
@@ -756,7 +779,12 @@ export function useTradingEngine(
         if (settings.real) {
           const creds = activeKeys();
           if (!creds) return;
-          const placeOrder = settings.exchange === "MEXC" ? placeMexcOrder : placeGateOrder;
+          const placeOrder =
+            settings.exchange === "MEXC"
+              ? placeMexcOrder
+              : settings.exchange === "BINANCE"
+                ? placeBinanceOrder
+                : placeGateOrder;
           const response = await placeOrder({
             data: { credentials: creds, symbol: best.id, side: "buy", amount: fill.notional },
           });
@@ -773,7 +801,10 @@ export function useTradingEngine(
           ) {
             setRun(false);
             state.legacyPosition = true;
-            log("warn", "Ordem real exige conciliação na Gate.io; automação bloqueada.");
+            log(
+              "warn",
+              `Ordem real na ${settings.exchange === "BINANCE" ? "Binance" : settings.exchange === "MEXC" ? "MEXC" : "Gate.io"} exige conciliação; automação bloqueada.`,
+            );
             return;
           }
           fill = {
@@ -851,17 +882,29 @@ export function useTradingEngine(
   ]);
 
   useEffect(() => {
-    const activeCreds = store.current.settings.exchange === "MEXC" ? mexcCredentials : credentials;
+    const exchange = store.current.settings.exchange;
+    const activeCreds =
+      exchange === "MEXC"
+        ? mexcCredentials
+        : exchange === "BINANCE"
+          ? binanceCredentials
+          : credentials;
     if (!order || order.status !== "OPEN" || !activeCreds) return;
     const interval = setInterval(async () => {
-      const getOrder = store.current.settings.exchange === "MEXC" ? getMexcOrder : getGateOrder;
+      const exchange = store.current.settings.exchange;
+      const getOrder =
+        exchange === "MEXC"
+          ? getMexcOrder
+          : exchange === "BINANCE"
+            ? getBinanceOrder
+            : getGateOrder;
       const response = await getOrder({
         data: { credentials: activeCreds, symbol: order.symbol, orderId: order.orderId },
       });
       if (response.ok) setOrder(response.order);
     }, 3000);
     return () => clearInterval(interval);
-  }, [credentials, mexcCredentials, order]);
+  }, [credentials, mexcCredentials, binanceCredentials, order]);
   useEffect(() => {
     let active = true;
     const poll = async () => {
@@ -955,7 +998,7 @@ export function useTradingEngine(
     if (patch.real && !activeKeys()) {
       log(
         "warn",
-        `Conecte a ${state.settings.exchange === "MEXC" ? "MEXC" : "Gate.io"} antes de selecionar dinheiro real.`,
+        `Conecte a ${state.settings.exchange === "MEXC" ? "MEXC" : state.settings.exchange === "BINANCE" ? "Binance" : "Gate.io"} antes de selecionar dinheiro real.`,
       );
       return;
     }
@@ -1070,7 +1113,10 @@ export function useTradingEngine(
         return;
       }
       if (state.settings.real && !activeKeys()) {
-        log("warn", `Reconecte a ${state.settings.exchange === "MEXC" ? "MEXC" : "Gate.io"}.`);
+        log(
+          "warn",
+          `Reconecte a ${state.settings.exchange === "MEXC" ? "MEXC" : state.settings.exchange === "BINANCE" ? "Binance" : "Gate.io"}.`,
+        );
         return;
       }
       setRun(true);
