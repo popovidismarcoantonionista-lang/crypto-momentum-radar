@@ -28,8 +28,7 @@ import { Card, CandleChart, Gauge, Reasons } from "@/components/bot/Widgets";
 import { SettingsModal } from "@/components/bot/SettingsModal";
 import { testGateConnection } from "@/lib/gateio.functions";
 import { testMexcConnection } from "@/lib/mexc.functions";
-import { testBinanceConnection } from "@/lib/binance.functions";
-import type { GateCredentials, GateOrder } from "@/lib/gateio";
+import { testOkxConnection } from "@/lib/okx.functions";import type { GateCredentials, GateOrder } from "@/lib/gateio";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -61,26 +60,25 @@ const brl = (value: number) =>
 function Dashboard() {
   const [credentials, setCredentials] = useState<GateCredentials | null>(null);
   const [mexcCredentials, setMexcCredentials] = useState<GateCredentials | null>(null);
-  const [binanceCredentials, setBinanceCredentials] = useState<GateCredentials | null>(null);
+  const [okxCredentials, setOkxCredentials] = useState<
+    (GateCredentials & { apiPassphrase: string }) | null
+  >(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [scannerTab, setScannerTab] = useState<"GATE" | "DEX">("GATE");
-  const engine = useTradingEngine(credentials, mexcCredentials, binanceCredentials);
-  const balance = engine.settings.real ? engine.realBalance : engine.paperBalance;
+  const engine = useTradingEngine(credentials, mexcCredentials, okxCredentials);  const balance = engine.settings.real ? engine.realBalance : engine.paperBalance;
   const goal = engine.dayStart * (engine.settings.dailyGoalPct / 100);
   const goalProgress = Math.max(0, Math.min(100, goal > 0 ? (engine.dayPnl / goal) * 100 : 0));
   const positions = engine.positions;
   const activeExchange =
     engine.settings.exchange === "MEXC"
       ? "MEXC"
-      : engine.settings.exchange === "BINANCE"
-        ? "Binance"
-        : "Gate.io";
+      : engine.settings.exchange === "OKX"
+        ? "OKX"        : "Gate.io";
   const activeCreds =
     engine.settings.exchange === "MEXC"
       ? mexcCredentials
-      : engine.settings.exchange === "BINANCE"
-        ? binanceCredentials
-        : credentials;
+      : engine.settings.exchange === "OKX"
+        ? okxCredentials        : credentials;
 
   const handleTestGate = async (keys: GateCredentials) => {
     const result = await testGateConnection({ data: { credentials: keys } });
@@ -98,13 +96,12 @@ function Dashboard() {
     } else setMexcCredentials(null);
     return result;
   };
-  const handleTestBinance = async (keys: GateCredentials) => {
-    const result = await testBinanceConnection({ data: { credentials: keys } });
+  const handleTestOkx = async (keys: GateCredentials & { apiPassphrase: string }) => {
+    const result = await testOkxConnection({ data: { credentials: keys } });
     if (result.ok) {
-      setBinanceCredentials(keys);
-      if (engine.settings.exchange === "BINANCE") engine.updateRealBalance(result.available);
-    } else setBinanceCredentials(null);
-    return result;
+      setOkxCredentials(keys);
+      if (engine.settings.exchange === "OKX") engine.updateRealBalance(result.available);
+    } else setOkxCredentials(null);    return result;
   };
 
   const statusTone = engine.status.startsWith("STOP")
@@ -432,8 +429,7 @@ function Dashboard() {
         onSettings={engine.updateSettings}
         onTestGate={handleTestGate}
         onTestMexc={handleTestMexc}
-        onTestBinance={handleTestBinance}
-        realBalance={engine.realBalance}
+        onTestOkx={handleTestOkx}        realBalance={engine.realBalance}
       />
     </div>
   );

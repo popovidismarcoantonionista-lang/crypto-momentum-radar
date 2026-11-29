@@ -21,8 +21,7 @@ type Props = {
   onSettings: (patch: Partial<Settings>) => void;
   onTestGate: (credentials: GateCredentials) => Promise<GateBalanceResult>;
   onTestMexc: (credentials: GateCredentials) => Promise<GateBalanceResult>;
-  onTestBinance: (credentials: GateCredentials) => Promise<GateBalanceResult>;
-  realBalance: number;
+  onTestOkx: (credentials: GateCredentials & { apiPassphrase: string }) => Promise<GateBalanceResult>;  realBalance: number;
 };
 
 const inputClass =
@@ -101,8 +100,7 @@ export function SettingsModal({
   onSettings,
   onTestGate,
   onTestMexc,
-  onTestBinance,
-  realBalance,
+  onTestOkx,  realBalance,
 }: Props) {
   const [gateKey, setGateKey] = useState("");
   const [gateSecret, setGateSecret] = useState("");
@@ -114,12 +112,12 @@ export function SettingsModal({
   const [mexcVisible, setMexcVisible] = useState(false);
   const [mexcTesting, setMexcTesting] = useState(false);
   const [mexcResult, setMexcResult] = useState<GateBalanceResult | null>(null);
-  const [binanceKey, setBinanceKey] = useState("");
-  const [binanceSecret, setBinanceSecret] = useState("");
-  const [binanceVisible, setBinanceVisible] = useState(false);
-  const [binanceTesting, setBinanceTesting] = useState(false);
-  const [binanceResult, setBinanceResult] = useState<GateBalanceResult | null>(null);
-
+  const [okxKey, setOkxKey] = useState("");
+  const [okxSecret, setOkxSecret] = useState("");
+  const [okxPassphrase, setOkxPassphrase] = useState("");
+  const [okxVisible, setOkxVisible] = useState(false);
+  const [okxTesting, setOkxTesting] = useState(false);
+  const [okxResult, setOkxResult] = useState<GateBalanceResult | null>(null);
   useEffect(() => {
     if (!open) return;
     const close = (event: KeyboardEvent) => {
@@ -144,27 +142,25 @@ export function SettingsModal({
     setMexcResult(response);
     setMexcTesting(false);
   };
-  const testBinance = async () => {
-    setBinanceTesting(true);
-    setBinanceResult(null);
-    try {
-      setBinanceResult(await onTestBinance({ apiKey: binanceKey, apiSecret: binanceSecret }));
-    } finally {
-      setBinanceTesting(false);
-    }
+  const testOkx = async () => {
+    setOkxTesting(true);
+    setOkxResult(null);
+    const response = await onTestOkx({
+      apiKey: okxKey,
+      apiSecret: okxSecret,
+      apiPassphrase: okxPassphrase,
+    });
+    setOkxResult(response);
+    setOkxTesting(false);
   };
   const activeResult =
-    settings.exchange === "BINANCE"
-      ? binanceResult
-      : settings.exchange === "MEXC"
-        ? mexcResult
-        : gateResult;
+    settings.exchange === "MEXC" ? mexcResult : settings.exchange === "OKX" ? okxResult : gateResult;
   const exchangeName =
-    settings.exchange === "BINANCE" ? "Binance" : settings.exchange === "MEXC" ? "MEXC" : "Gate.io";
-  const selectReal = () => {
+    settings.exchange === "MEXC" ? "MEXC" : settings.exchange === "OKX" ? "OKX" : "Gate.io";  const selectReal = () => {
     if (!activeResult?.ok) {
       const msg = `Primeiro teste a conexão e valide o saldo real na ${exchangeName}.`;
       if (settings.exchange === "MEXC") setMexcResult({ ok: false, error: msg });
+      else if (settings.exchange === "OKX") setOkxResult({ ok: false, error: msg });
       else setGateResult({ ok: false, error: msg });
       return;
     }
@@ -233,12 +229,11 @@ export function SettingsModal({
                 <span className="text-muted-foreground">Spot USDT · HMAC SHA256</span>
               </button>
               <button
-                onClick={() => onSettings({ exchange: "BINANCE" })}
-                className={`rounded-lg border p-3 text-left text-xs ${settings.exchange === "BINANCE" ? "border-primary bg-primary/10" : "border-border bg-muted/50"}`}
+                onClick={() => onSettings({ exchange: "OKX" })}
+                className={`rounded-lg border p-3 text-left text-xs ${settings.exchange === "OKX" ? "border-primary bg-primary/10" : "border-border bg-muted/50"}`}
               >
-                <span className="block font-bold">Binance</span>
-                <span className="text-muted-foreground">Spot USDT · HMAC SHA256</span>
-              </button>
+                <span className="block font-bold">OKX</span>
+                <span className="text-muted-foreground">Spot USDT · HMAC SHA256 + Passphrase</span>              </button>
             </div>
 
             <div className={settings.exchange === "GATE" ? "block" : "hidden"}>
@@ -369,81 +364,84 @@ export function SettingsModal({
               </div>
             </div>
 
-            <div className={settings.exchange === "BINANCE" ? "block" : "hidden"}>
-              <div className="grid gap-3 sm:grid-cols-2">
+            <div className={settings.exchange === "OKX" ? "block" : "hidden"}>              <div className="grid gap-3 sm:grid-cols-2">
                 <label className="text-xs text-muted-foreground">
                   API Key
                   <input
                     type="password"
                     autoComplete="off"
-                    value={binanceKey}
-                    onChange={(event) => {
-                      setBinanceKey(event.target.value);
-                      setBinanceResult(null);
+                    value={okxKey}
+                    onChange={(e) => {
+                      setOkxKey(e.target.value);
+                      setOkxResult(null);
                     }}
                     className={`${inputClass} mt-1.5 font-mono`}
-                    placeholder="Binance API Key"
-                  />
+                    placeholder="OKX API Key"                  />
                 </label>
                 <label className="text-xs text-muted-foreground">
                   Secret Key
                   <span className="relative mt-1.5 block">
                     <input
-                      type={binanceVisible ? "text" : "password"}
+                      type={okxVisible ? "text" : "password"}
                       autoComplete="new-password"
-                      value={binanceSecret}
-                      onChange={(event) => {
-                        setBinanceSecret(event.target.value);
-                        setBinanceResult(null);
+                      value={okxSecret}
+                      onChange={(e) => {
+                        setOkxSecret(e.target.value);
+                        setOkxResult(null);
                       }}
                       className={`${inputClass} pr-11 font-mono`}
-                      placeholder="Binance Secret Key"
+                      placeholder="OKX Secret Key"
                     />
                     <button
                       type="button"
-                      aria-label={binanceVisible ? "Ocultar Secret Key" : "Exibir Secret Key"}
-                      onClick={() => setBinanceVisible((visible) => !visible)}
+                      aria-label={okxVisible ? "Ocultar Secret Key" : "Exibir Secret Key"}
+                      onClick={() => setOkxVisible((v) => !v)}
                       className="absolute right-1 top-1 rounded p-2 text-muted-foreground hover:text-foreground"
                     >
-                      {binanceVisible ? (
-                        <EyeOff className="h-4 w-4" />
-                      ) : (
-                        <Eye className="h-4 w-4" />
-                      )}
-                    </button>
+                      {okxVisible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}                    </button>
                   </span>
                 </label>
               </div>
+              <label className="mt-3 block text-xs text-muted-foreground">
+                Passphrase
+                <input
+                  type="password"
+                  autoComplete="off"
+                  value={okxPassphrase}
+                  onChange={(e) => {
+                    setOkxPassphrase(e.target.value);
+                    setOkxResult(null);
+                  }}
+                  className={`${inputClass} mt-1.5 font-mono`}
+                  placeholder="OKX API Passphrase"
+                />
+              </label>
               <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center">
                 <button
-                  disabled={binanceTesting || !binanceKey || !binanceSecret}
-                  onClick={testBinance}
+                  disabled={okxTesting || !okxKey || !okxSecret || !okxPassphrase}
+                  onClick={testOkx}
                   className="flex items-center justify-center gap-2 rounded-md bg-primary px-4 py-2.5 text-xs font-bold text-primary-foreground disabled:opacity-40"
                 >
-                  {binanceTesting ? (
-                    <LoaderCircle className="h-4 w-4 animate-spin" />
+                  {okxTesting ? (                    <LoaderCircle className="h-4 w-4 animate-spin" />
                   ) : (
                     <CheckCircle2 className="h-4 w-4" />
                   )}
-                  Testar Binance & Ver Saldo USDT
+                  Testar OKX & Ver Saldo USDT
                 </button>
-                {binanceResult && (
-                  <p className={`text-xs ${binanceResult.ok ? "text-buy" : "text-sell"}`}>
-                    {binanceResult.ok
-                      ? `Conectado · ${binanceResult.available.toFixed(4)} USDT disponíveis · ${binanceResult.locked.toFixed(4)} em ordens`
-                      : binanceResult.error}
-                  </p>
+                {okxResult && (
+                  <p className={`text-xs ${okxResult.ok ? "text-buy" : "text-sell"}`}>
+                    {okxResult.ok
+                      ? `Conectado · ${okxResult.available.toFixed(4)} USDT disponíveis · ${okxResult.locked.toFixed(4)} em ordens`
+                      : okxResult.error}                  </p>
                 )}
               </div>
             </div>
 
             <p className="mt-3 flex gap-2 rounded-lg border border-border bg-muted/50 p-3 text-[11px] leading-relaxed text-muted-foreground">
               <LockKeyhole className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-              As chaves são enviadas apenas ao servidor para assinar chamadas e nunca entram no
-              localStorage ou nos logs. Ao recarregar, informe-as novamente. Use uma chave Spot com
-              permissão de leitura e negociação, sem habilitar saques; o mercado e scanner seguem
-              usando Gate.io, enquanto ordens reais podem ser roteadas para a corretora selecionada.
-            </p>
+              As chaves são enviadas apenas ao servidor para assinar suas chamadas e nunca entram no
+              localStorage ou nos logs. Ao recarregar, informe-as novamente. O scanner/mercado usa
+              Gate.io; ordens reais podem ser roteadas para Gate.io, MEXC ou OKX.            </p>
           </section>
 
           <section>

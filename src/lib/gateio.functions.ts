@@ -207,9 +207,9 @@ export const getGateMarket = createServerFn({ method: "GET" }).handler(
   async (): Promise<GateMarketResponse> => {
     const [tickers, brlResult] = await Promise.all([
       publicGet<Ticker[]>("/spot/tickers"),
-      fetch("https://api.binance.com/api/v3/ticker/price?symbol=USDTBRL")
+      fetch("https://www.okx.com/api/v5/market/ticker?instId=USDT-BRL")
         .then((r) => r.json())
-        .then((r: { price?: string }) => Number(r.price) || 5.88)
+        .then((r: { data?: Array<{ last?: string }> }) => Number(r.data?.[0]?.last) || 5.88)
         .catch(() => 5.88),
     ]);
     const available = new Map(tickers.map((ticker) => [ticker.currency_pair, ticker]));

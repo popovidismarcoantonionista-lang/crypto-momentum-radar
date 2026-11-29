@@ -4,8 +4,7 @@ import { useGateEvents } from "./useGateEvents";
 import { useDexRadar } from "./useDexRadar";
 import { getGateBookSnapshot, getGateOrder, placeGateOrder } from "@/lib/gateio.functions";
 import { getMexcOrder, placeMexcOrder } from "@/lib/mexc.functions";
-import { getBinanceOrder, placeBinanceOrder } from "@/lib/binance.functions";
-import type { GateCredentials, GateOrder } from "@/lib/gateio";
+import { getOkxOrder, placeOkxOrder } from "@/lib/okx.functions";import type { GateCredentials, GateOrder } from "@/lib/gateio";
 import { scoreDex, type Kline, type Reason } from "@/lib/indicators";
 import {
   COOLDOWN_MS,
@@ -36,12 +35,7 @@ import { leadLag } from "@/lib/leadlag";
 import { growthExit, proportionalHand } from "@/lib/growth";
 import { useFiscalMonitor } from "@/hooks/useFiscalMonitor";
 
-export type Settings = JevSettings & {
-  real: boolean;
-  lock: string;
-  exchange: "GATE" | "MEXC" | "BINANCE";
-};
-export type Position = {
+export type Settings = JevSettings & { real: boolean; lock: string; exchange: "GATE" | "MEXC" | "OKX" };export type Position = {
   id: string;
   label: string;
   source: "GATE";
@@ -146,8 +140,7 @@ const fresh = (): Store => ({
 export function useTradingEngine(
   credentials: GateCredentials | null,
   mexcCredentials: GateCredentials | null = null,
-  binanceCredentials: GateCredentials | null = null,
-) {
+  okxCredentials: (GateCredentials & { apiPassphrase?: string }) | null = null,) {
   const store = useRef<Store>(fresh());
   const [, setTick] = useState(0);
   const [running, setRunning] = useState(false);
@@ -158,18 +151,15 @@ export function useTradingEngine(
   const busy = useRef(false);
   const gateKeys = useRef(credentials);
   const mexcKeys = useRef(mexcCredentials);
-  const binanceKeys = useRef(binanceCredentials);
+  const okxKeys = useRef(okxCredentials);
   gateKeys.current = credentials;
   mexcKeys.current = mexcCredentials;
-  binanceKeys.current = binanceCredentials;
+  okxKeys.current = okxCredentials;
   const activeKeys = () => {
-    const exchange = store.current.settings.exchange;
-    return exchange === "MEXC"
-      ? mexcKeys.current
-      : exchange === "BINANCE"
-        ? binanceKeys.current
-        : gateKeys.current;
-  };
+    const ex = store.current.settings.exchange;
+    if (ex === "MEXC") return mexcKeys.current;
+    if (ex === "OKX") return okxKeys.current;
+    return gateKeys.current;  };
   const lastScan = useRef("");
   const blocked = useRef(new Map<string, string>());
   const gate = useGateMarket(5);
@@ -231,10 +221,11 @@ export function useTradingEngine(
             ...parsed.settings,
             handMode: "percent",
             exchange:
-              parsed.settings?.exchange === "MEXC" || parsed.settings?.exchange === "BINANCE"
-                ? parsed.settings.exchange
-                : "GATE",
-            weights: { ...DEFAULT_JEV_SETTINGS.weights, ...parsed.settings?.weights },
+              parsed.settings?.exchange === "MEXC"
+                ? "MEXC"
+                : parsed.settings?.exchange === "OKX"
+                  ? "OKX"
+                  : "GATE",            weights: { ...DEFAULT_JEV_SETTINGS.weights, ...parsed.settings?.weights },
           },
           paper: migrateLedger(parsed.paper),
           live: migrateLedger(parsed.live),
@@ -402,9 +393,8 @@ export function useTradingEngine(
           const placeOrder =
             settings.exchange === "MEXC"
               ? placeMexcOrder
-              : settings.exchange === "BINANCE"
-                ? placeBinanceOrder
-                : placeGateOrder;
+              : settings.exchange === "OKX"
+                ? placeOkxOrder                : placeGateOrder;
           const response = await placeOrder({
             data: { credentials: creds, symbol: position.id, side: "sell", amount: fill.quantity },
           });
@@ -419,8 +409,7 @@ export function useTradingEngine(
             response.order.averagePrice <= 0
           ) {
             position.orderId = response.order.orderId;
-            position.pendingExit = `Ordem real pendente; confira a ${settings.exchange === "BINANCE" ? "Binance" : settings.exchange === "MEXC" ? "MEXC" : "Gate.io"}.`;
-            setRun(false);
+            position.pendingExit = `Ordem real pendente; confira a ${settings.exchange === "MEXC" ? "MEXC" : settings.exchange === "OKX" ? "OKX" : "Gate.io"}`;            setRun(false);
             log("warn", position.pendingExit);
             return;
           }
@@ -782,9 +771,8 @@ export function useTradingEngine(
           const placeOrder =
             settings.exchange === "MEXC"
               ? placeMexcOrder
-              : settings.exchange === "BINANCE"
-                ? placeBinanceOrder
-                : placeGateOrder;
+              : settings.exchange === "OKX"
+                ? placeOkxOrder                : placeGateOrder;
           const response = await placeOrder({
             data: { credentials: creds, symbol: best.id, side: "buy", amount: fill.notional },
           });
@@ -803,8 +791,7 @@ export function useTradingEngine(
             state.legacyPosition = true;
             log(
               "warn",
-              `Ordem real na ${settings.exchange === "BINANCE" ? "Binance" : settings.exchange === "MEXC" ? "MEXC" : "Gate.io"} exige conciliação; automação bloqueada.`,
-            );
+              `Ordem real exige conciliação na ${settings.exchange === "MEXC" ? "MEXC" : settings.exchange === "OKX" ? "OKX" : "Gate.io"}; automação bloqueada.`,            );
             return;
           }
           fill = {
@@ -883,29 +870,16 @@ export function useTradingEngine(
 
   useEffect(() => {
     const exchange = store.current.settings.exchange;
-    const activeCreds =
-      exchange === "MEXC"
-        ? mexcCredentials
-        : exchange === "BINANCE"
-          ? binanceCredentials
-          : credentials;
+    const activeCreds = exchange === "MEXC" ? mexcCredentials : exchange === "OKX" ? okxCredentials : credentials;
     if (!order || order.status !== "OPEN" || !activeCreds) return;
     const interval = setInterval(async () => {
-      const exchange = store.current.settings.exchange;
-      const getOrder =
-        exchange === "MEXC"
-          ? getMexcOrder
-          : exchange === "BINANCE"
-            ? getBinanceOrder
-            : getGateOrder;
-      const response = await getOrder({
+      const getOrder = exchange === "MEXC" ? getMexcOrder : exchange === "OKX" ? getOkxOrder : getGateOrder;      const response = await getOrder({
         data: { credentials: activeCreds, symbol: order.symbol, orderId: order.orderId },
       });
       if (response.ok) setOrder(response.order);
     }, 3000);
     return () => clearInterval(interval);
-  }, [credentials, mexcCredentials, binanceCredentials, order]);
-  useEffect(() => {
+  }, [credentials, mexcCredentials, okxCredentials, order]);  useEffect(() => {
     let active = true;
     const poll = async () => {
       try {
@@ -996,11 +970,8 @@ export function useTradingEngine(
       return;
     }
     if (patch.real && !activeKeys()) {
-      log(
-        "warn",
-        `Conecte a ${state.settings.exchange === "MEXC" ? "MEXC" : state.settings.exchange === "BINANCE" ? "Binance" : "Gate.io"} antes de selecionar dinheiro real.`,
-      );
-      return;
+      const exName = state.settings.exchange === "MEXC" ? "MEXC" : state.settings.exchange === "OKX" ? "OKX" : "Gate.io";
+      log("warn", `Conecte a ${exName} antes de selecionar dinheiro real.`);      return;
     }
     const next = {
       ...state.settings,
@@ -1113,11 +1084,8 @@ export function useTradingEngine(
         return;
       }
       if (state.settings.real && !activeKeys()) {
-        log(
-          "warn",
-          `Reconecte a ${state.settings.exchange === "MEXC" ? "MEXC" : state.settings.exchange === "BINANCE" ? "Binance" : "Gate.io"}.`,
-        );
-        return;
+        const exName = state.settings.exchange === "MEXC" ? "MEXC" : state.settings.exchange === "OKX" ? "OKX" : "Gate.io";
+        log("warn", `Reconecte a ${exName}.`);        return;
       }
       setRun(true);
       lastScan.current = "";

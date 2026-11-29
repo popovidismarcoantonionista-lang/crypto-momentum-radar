@@ -8,13 +8,13 @@ Crie uma aplicação web completa em React + TypeScript + Tailwind CSS + Lucide 
 
 - Não use bibliotecas de backend pesado como `ccxt` no frontend para evitar erros de build e CORS.
 
-- Conecte diretamente via **API Pública REST e WebSocket da Binance** (`wss://://binance.com`) para puxar preços ao vivo, velas de 1 minuto (klines) e profundidade do livro de ofertas (Order Book) em tempo real sem necessidade de chave de API para leitura.
+- Conecte diretamente via **API Pública REST e WebSocket da OKX** (`wss://ws.okx.com:8443/ws/v5/public`) para puxar preços ao vivo, velas de 1 minuto (klines) e profundidade do livro de ofertas (Order Book) em tempo real sem necessidade de chave de API para leitura.
 
 - Estruture a execução de ordens em dois modos:
 
-  1. **Modo Simulação / Paper Trading (Ativo por padrão):** Executa compras e vendas virtuais usando os preços reais ao vivo do WebSocket da Binance, salvando o histórico e o saldo no `localStorage` (ou Supabase se conectado).
+  1. **Modo Simulação / Paper Trading (Ativo por padrão):** Executa compras e vendas virtuais usando os preços reais ao vivo do WebSocket da OKX, salvando o histórico e o saldo no `localStorage` (ou Supabase se conectado).
 
-  2. **Modo Real (Preparado para Supabase Edge Functions):** Crie uma interface segura para configurar as chaves da API (armazenadas via Supabase Secrets/Backend) com uma função serverless pronta para assinar requisições HMAC-SHA256 na Binance quando o usuário ativar o modo real.
+  2. **Modo Real (Preparado para Supabase Edge Functions):** Crie uma interface segura para configurar as chaves da API (armazenadas via Supabase Secrets/Backend) com uma função serverless pronta para assinar requisições HMAC-SHA256 na OKX quando o usuário ativar o modo real.
 
 
 
@@ -26,7 +26,7 @@ Crie uma aplicação web completa em React + TypeScript + Tailwind CSS + Lucide 
 
   - Título do Robô + Badge de Status ao vivo (`ESCANEANDO MERCADO`, `AGUARDANDO CONFIANÇA >= 85%`, `POSICIONADO`, ou `STOP DIÁRIO ATINGIDO`).
 
-  - **Banca Atual:** Inicia em `R$ 100,00` (com conversão automática baseada na cotação ao vivo de `USDTBRL` da Binance).
+  - **Banca Atual:** Inicia em `R$ 100,00` (com conversão automática baseada na cotação ao vivo de `USDTBRL` da OKX).
 
   - **Barra de Meta Diária:** Progresso visual rumo aos `+R$ 30,00 (+30%)` no dia, com switch para "Pausar robô automaticamente ao atingir a meta".
 
@@ -50,7 +50,7 @@ Crie uma aplicação web completa em React + TypeScript + Tailwind CSS + Lucide 
 
 ### 3. Motor de Cálculo da Confiança da IA (Frontend Engine)
 
-Implemente um hook customizado (`useTradingEngine.ts`) que processe os dados do WebSocket da Binance e calcule o **Score de Confiança (0 a 100)** com base em 4 indicadores reais:
+Implemente um hook customizado (`useTradingEngine.ts`) que processe os dados do WebSocket da OKX e calcule o **Score de Confiança (0 a 100)** com base em 4 indicadores reais:
 
 1. **Explosão de Volume (35 pontos):** Compara o volume das últimas 3 velas de 1m com a média das últimas 30 velas.
 
@@ -96,7 +96,7 @@ Conecte duas fontes de dados públicas e gratuitas (sem necessidade de chave de 
 
 1. **API Pública da DexScreener (`https://dexscreener.com` e `/latest/dex/search`):** Busca automaticamente os tokens e memecoins mais recentes e em alta nas redes **Solana** e **Base**, exibindo preço ao vivo, variação em 5m/1h, liquidez da pool e volume.
 
-2. **Scanner Dinâmico Binance Spot (`https://binance.com`):** Filtra automaticamente os pares USDT com maior variação percentual positiva e maior volume nas últimas horas, somados às memecoins principais (`PEPEUSDT`, `WIFUSDT`, `BONKUSDT`, `FLOKIUSDT`, `PNUTUSDT`, `NEIROUSDT`).
+2. **Scanner Dinâmico OKX Spot (`https://www.okx.com`):** Filtra automaticamente os pares USDT com maior variação percentual positiva e maior volume nas últimas horas, somados às memecoins principais (`PEPEUSDT`, `WIFUSDT`, `BONKUSDT`, `FLOKIUSDT`, `PNUTUSDT`, `NEIROUSDT`).
 
 
 
@@ -114,7 +114,7 @@ Conecte duas fontes de dados públicas e gratuitas (sem necessidade de chave de 
 
 - Permita ao usuário escolher entre:
 
-  - **Modo CEX (Binance):** Opera apenas moedas já listadas na corretora (mais seguro e sem taxas de rede blockchain).
+  - **Modo CEX (OKX):** Opera apenas moedas já listadas na corretora (mais seguro e sem taxas de rede blockchain).
 
   - **Modo Híbrido / Radar DEX (Simulador Avançado):** Monitora e simula scalping nas memecoins recém-lançadas da Solana/Base capturadas pela DexScreener.
 
