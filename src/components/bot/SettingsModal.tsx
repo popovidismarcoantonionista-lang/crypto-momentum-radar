@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import type { Settings } from "@/hooks/useTradingEngine";
 import type { GateBalanceResult, GateCredentials } from "@/lib/gateio";
+import type { OkxCredentials } from "@/lib/okx.functions";
 
 type Props = {
   open: boolean;
@@ -21,6 +22,7 @@ type Props = {
   onSettings: (patch: Partial<Settings>) => void;
   onTestGate: (credentials: GateCredentials) => Promise<GateBalanceResult>;
   onTestMexc: (credentials: GateCredentials) => Promise<GateBalanceResult>;
+  onTestOkx: (credentials: OkxCredentials) => Promise<GateBalanceResult>;
   realBalance: number;
 };
 
@@ -100,6 +102,7 @@ export function SettingsModal({
   onSettings,
   onTestGate,
   onTestMexc,
+  onTestOkx,
   realBalance,
 }: Props) {
   const [gateKey, setGateKey] = useState("");
@@ -112,6 +115,11 @@ export function SettingsModal({
   const [mexcVisible, setMexcVisible] = useState(false);
   const [mexcTesting, setMexcTesting] = useState(false);
   const [mexcResult, setMexcResult] = useState<GateBalanceResult | null>(null);
+  const [okxKey, setOkxKey] = useState("");
+  const [okxSecret, setOkxSecret] = useState("");
+  const [okxPassphrase, setOkxPassphrase] = useState("");
+  const [okxTesting, setOkxTesting] = useState(false);
+  const [okxResult, setOkxResult] = useState<GateBalanceResult | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -137,12 +145,30 @@ export function SettingsModal({
     setMexcResult(response);
     setMexcTesting(false);
   };
-  const activeResult = settings.exchange === "MEXC" ? mexcResult : gateResult;
-  const exchangeName = settings.exchange === "MEXC" ? "MEXC" : "Gate.io";
+  const testOkx = async () => {
+    setOkxTesting(true);
+    setOkxResult(null);
+    const response = await onTestOkx({
+      apiKey: okxKey,
+      apiSecret: okxSecret,
+      passphrase: okxPassphrase,
+    });
+    setOkxResult(response);
+    setOkxTesting(false);
+  };
+  const activeResult =
+    settings.exchange === "OKX"
+      ? okxResult
+      : settings.exchange === "MEXC"
+        ? mexcResult
+        : gateResult;
+  const exchangeName =
+    settings.exchange === "OKX" ? "OKX" : settings.exchange === "MEXC" ? "MEXC" : "Gate.io";
   const selectReal = () => {
     if (!activeResult?.ok) {
       const msg = `Primeiro teste a conexão e valide o saldo real na ${exchangeName}.`;
-      if (settings.exchange === "MEXC") setMexcResult({ ok: false, error: msg });
+      if (settings.exchange === "OKX") setOkxResult({ ok: false, error: msg });
+      else if (settings.exchange === "MEXC") setMexcResult({ ok: false, error: msg });
       else setGateResult({ ok: false, error: msg });
       return;
     }
@@ -195,7 +221,7 @@ export function SettingsModal({
               <KeyRound className="h-4 w-4 text-primary" />
               Corretora & Credenciais API
             </h3>
-            <div className="mb-3 grid gap-2 sm:grid-cols-2">
+            <div className="mb-3 grid gap-2 sm:grid-cols-3">
               <button
                 onClick={() => onSettings({ exchange: "GATE" })}
                 className={`rounded-lg border p-3 text-left text-xs ${settings.exchange === "GATE" ? "border-primary bg-primary/10" : "border-border bg-muted/50"}`}
@@ -208,6 +234,13 @@ export function SettingsModal({
                 className={`rounded-lg border p-3 text-left text-xs ${settings.exchange === "MEXC" ? "border-primary bg-primary/10" : "border-border bg-muted/50"}`}
               >
                 <span className="block font-bold">MEXC</span>
+                <span className="text-muted-foreground">Spot USDT · HMAC SHA256</span>
+              </button>
+              <button
+                onClick={() => onSettings({ exchange: "OKX" })}
+                className={`rounded-lg border p-3 text-left text-xs ${settings.exchange === "OKX" ? "border-primary bg-primary/10" : "border-border bg-muted/50"}`}
+              >
+                <span className="block font-bold">OKX</span>
                 <span className="text-muted-foreground">Spot USDT · HMAC SHA256</span>
               </button>
             </div>
@@ -340,11 +373,82 @@ export function SettingsModal({
               </div>
             </div>
 
+            <div className={settings.exchange === "OKX" ? "block" : "hidden"}>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="text-xs text-muted-foreground">
+                  API Key
+                  <input
+                    type="password"
+                    autoComplete="off"
+                    value={okxKey}
+                    onChange={(event) => {
+                      setOkxKey(event.target.value);
+                      setOkxResult(null);
+                    }}
+                    className={`${inputClass} mt-1.5 font-mono`}
+                    placeholder="OKX API Key"
+                  />
+                </label>
+                <label className="text-xs text-muted-foreground">
+                  Secret Key
+                  <input
+                    type="password"
+                    autoComplete="new-password"
+                    value={okxSecret}
+                    onChange={(event) => {
+                      setOkxSecret(event.target.value);
+                      setOkxResult(null);
+                    }}
+                    className={`${inputClass} mt-1.5 font-mono`}
+                    placeholder="OKX Secret Key"
+                  />
+                </label>
+                <label className="text-xs text-muted-foreground sm:col-span-2">
+                  Passphrase
+                  <input
+                    type="password"
+                    autoComplete="new-password"
+                    value={okxPassphrase}
+                    onChange={(event) => {
+                      setOkxPassphrase(event.target.value);
+                      setOkxResult(null);
+                    }}
+                    className={`${inputClass} mt-1.5 font-mono`}
+                    placeholder="Passphrase definida ao criar a API Key"
+                  />
+                </label>
+              </div>
+              <p className="mt-2 text-[11px] text-muted-foreground">
+                Crie uma chave com permissões de leitura e trade Spot; não habilite saques.
+              </p>
+              <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center">
+                <button
+                  disabled={okxTesting || !okxKey || !okxSecret || !okxPassphrase}
+                  onClick={testOkx}
+                  className="flex items-center justify-center gap-2 rounded-md bg-primary px-4 py-2.5 text-xs font-bold text-primary-foreground disabled:opacity-40"
+                >
+                  {okxTesting ? (
+                    <LoaderCircle className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <CheckCircle2 className="h-4 w-4" />
+                  )}
+                  Testar OKX & Ver Saldo USDT
+                </button>
+                {okxResult && (
+                  <p className={`text-xs ${okxResult.ok ? "text-buy" : "text-sell"}`}>
+                    {okxResult.ok
+                      ? `Conectado · ${okxResult.available.toFixed(4)} USDT disponíveis · ${okxResult.locked.toFixed(4)} em ordens`
+                      : okxResult.error}
+                  </p>
+                )}
+              </div>
+            </div>
+
             <p className="mt-3 flex gap-2 rounded-lg border border-border bg-muted/50 p-3 text-[11px] leading-relaxed text-muted-foreground">
               <LockKeyhole className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
               As chaves são enviadas apenas ao servidor para assinar suas chamadas e nunca entram no
               localStorage ou nos logs. Ao recarregar, informe-as novamente. O scanner/mercado usa
-              Gate.io; ordens reais podem ser roteadas para Gate.io ou MEXC.
+              Gate.io; ordens reais podem ser roteadas para Gate.io, MEXC ou OKX.
             </p>
           </section>
 
