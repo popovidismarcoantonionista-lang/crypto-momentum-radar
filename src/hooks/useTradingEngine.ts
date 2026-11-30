@@ -162,7 +162,10 @@ export function useTradingEngine(
     return gateKeys.current;  };
   const lastScan = useRef("");
   const blocked = useRef(new Map<string, string>());
-  const gate = useGateMarket(5);
+  const gate = useGateMarket(
+    5,
+    store.current.settings.lock !== "AUTO" ? [store.current.settings.lock] : [],
+  );
   const events = useGateEvents(gate.market, true);
   const dex = useDexRadar(true, null, store.current.settings.dexMinLiquidity);
   const fiscal = useFiscalMonitor(store.current.settings.real ? "REAL" : "PAPER");

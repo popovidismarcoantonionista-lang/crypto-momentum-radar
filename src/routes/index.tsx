@@ -474,15 +474,55 @@ function Metric({
 }
 
 function GateScanner({ engine }: { engine: ReturnType<typeof useTradingEngine> }) {
+  const [query, setQuery] = useState("");
   const pairs = engine.candidates.filter((candidate) => candidate.source === "GATE");
+  const q = query.trim().toUpperCase();
+  const filtered = q
+    ? pairs.filter((c) => c.id.includes(q.replace(/[-/]/g, "_")) || c.label.toUpperCase().includes(q))
+    : pairs;
+  const normalizeSymbol = (value: string) => {
+    const raw = value.trim().toUpperCase().replace(/[-/\s]/g, "_");
+    if (!raw) return "";
+    if (raw.endsWith("_USDT")) return raw;
+    if (raw.endsWith("USDT") && raw.length > 4) return `${raw.slice(0, -4)}_USDT`;
+    return `${raw}_USDT`;
+  };
+  const lockManual = () => {
+    const symbol = normalizeSymbol(query);
+    if (!/^[A-Z0-9]{2,20}_USDT$/.test(symbol)) return;
+    engine.updateSettings({ lock: symbol });
+  };
+
   return (
     <>
+      <div className="mb-2 flex gap-2">
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") lockManual();
+          }}
+          placeholder="Buscar ou travar par (ex: PEPE)"
+          className="w-full rounded-md border border-border bg-muted px-2 py-1.5 text-[11px] text-foreground outline-none focus:ring-2 focus:ring-ring"
+        />
+        <button
+          onClick={lockManual}
+          className="shrink-0 rounded-md border border-border bg-card px-2 py-1.5 text-[10px] font-bold hover:bg-accent"
+        >
+          Travar
+        </button>
+      </div>
       <button
         onClick={() => engine.updateSettings({ lock: "AUTO" })}
         className={`mb-2 w-full rounded-md px-2 py-1.5 text-[10px] font-bold ${engine.settings.lock === "AUTO" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}
       >
         AUTO-CAÇADOR — PARES USDT FILTRADOS
       </button>
+      {engine.settings.lock !== "AUTO" && (
+        <div className="mb-2 rounded-md border border-primary/30 bg-primary/10 px-2 py-1.5 text-[10px] text-primary">
+          Par travado: <span className="font-bold">{engine.settings.lock.replace("_USDT", "")}</span> · operação automática ativa
+        </div>
+      )}
       <div className="mb-2 grid grid-cols-[1fr_auto_auto_auto] gap-2 px-2 text-[9px] uppercase tracking-wider text-muted-foreground">
         <span>Par</span>
         <span>Vol 24h</span>
@@ -490,12 +530,12 @@ function GateScanner({ engine }: { engine: ReturnType<typeof useTradingEngine> }
         <span>Score</span>
       </div>
       <ul className="-mx-2 max-h-[540px] space-y-1 overflow-y-auto px-1">
-        {pairs.length === 0 && (
+        {filtered.length === 0 && (
           <li className="p-4 text-center text-xs text-muted-foreground">
-            Varrendo pares USDT da Gate.io...
+            {q ? "Nenhum par encontrado no scanner atual. Pressione Enter ou clique em Travar para buscar." : "Varrendo pares USDT da Gate.io..."}
           </li>
         )}
-        {pairs.map((candidate) => {
+        {filtered.map((candidate) => {
           const blocked = Boolean(candidate.blockedStatus);
           const spreadPct = candidate.spread == null ? null : candidate.spread * 100;
           return (

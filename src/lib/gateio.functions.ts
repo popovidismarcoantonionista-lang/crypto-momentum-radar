@@ -203,8 +203,9 @@ async function loadRules(symbols?: string[]) {
   return rulesCache;
 }
 
-export const getGateMarket = createServerFn({ method: "GET" }).handler(
-  async (): Promise<GateMarketResponse> => {
+export const getGateMarket = createServerFn({ method: "GET" })
+  .inputValidator((d?: { extra?: string[] }) => d)
+  .handler(async ({ data }): Promise<GateMarketResponse> => {
     const [tickers, brlResult] = await Promise.all([
       publicGet<Ticker[]>("/spot/tickers"),
       fetch("https://www.okx.com/api/v5/market/ticker?instId=USDT-BRL")
@@ -241,9 +242,12 @@ export const getGateMarket = createServerFn({ method: "GET" }).handler(
       .sort((a, b) => Number(b.quote_volume) - Number(a.quote_volume))
       .slice(0, 12)
       .map((ticker) => ticker.currency_pair);
-    const symbols = [...new Set([...memeSymbols, ...movers, ...active, ...topVolume])]
+    const extra = (data?.extra ?? [])
+      .map((s) => s.trim().toUpperCase().replace(/[-/]/g, "_"))
+      .filter((s) => /^[A-Z0-9]{2,20}_USDT$/.test(s));
+    const symbols = [...new Set([...extra, ...memeSymbols, ...movers, ...active, ...topVolume])]
       .filter((symbol) => available.has(symbol))
-      .slice(0, 30);
+      .slice(0, 40);
     await loadRules(symbols);
     let failed = 0;
     const markets = await mapLimit(symbols, 6, async (symbol) => {

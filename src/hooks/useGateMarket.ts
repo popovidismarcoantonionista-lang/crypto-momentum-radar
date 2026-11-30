@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { getGateMarket } from "@/lib/gateio.functions";
 import type { JevMarket } from "@/lib/jev";
 
-export function useGateMarket(intervalSeconds: number) {
+export function useGateMarket(intervalSeconds: number, extra: string[] = []) {
   const market = useRef<Record<string, JevMarket>>({});
   const usdBrl = useRef(5.88);
   const [version, setVersion] = useState(0);
@@ -10,14 +10,16 @@ export function useGateMarket(intervalSeconds: number) {
   const [lastUpdate, setLastUpdate] = useState(0);
   const [error, setError] = useState("");
   const inFlight = useRef(false);
+  const extraKey = extra.filter(Boolean).sort().join(",");
 
   useEffect(() => {
     let active = true;
+    const extraSymbols = extraKey ? extraKey.split(",") : [];
     const load = async () => {
       if (inFlight.current) return;
       inFlight.current = true;
       try {
-        const result = await getGateMarket();
+        const result = await getGateMarket({ data: { extra: extraSymbols } });
         // Stamp with the browser clock: server and browser clocks may differ by seconds.
         const receivedAt = Date.now();
         if (!active) return;
@@ -49,7 +51,7 @@ export function useGateMarket(intervalSeconds: number) {
       active = false;
       clearInterval(id);
     };
-  }, [intervalSeconds]);
+  }, [intervalSeconds, extraKey]);
 
   return { market, usdBrl, version, connected, lastUpdate, error };
 }
