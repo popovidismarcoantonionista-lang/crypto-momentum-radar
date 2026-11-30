@@ -27,24 +27,24 @@ export type JevSettings = GrowthSettings & {
 
 export const DEFAULT_JEV_SETTINGS: JevSettings = {
   ...GROWTH_DEFAULTS,
-  trigger: 85,
+  trigger: 88,
   intervalSeconds: 5,
   weights: { volume: 30, rsi: 20, breakout: 25, book: 25 },
-  allocation: 0.1,
+  allocation: 0.08,
   handMode: "percent",
   fixedUsdt: 5,
   latencyMs: DEFAULT_LATENCY_MS,
-  tp: 4,
-  sl: 2,
-  trailTrigger: 1.8,
-  trailDistance: 0.8,
-  dailyGoalPct: 10,
-  dailyStopPct: 5,
+  tp: 3.2,
+  sl: 1.4,
+  trailTrigger: 1.0,
+  trailDistance: 0.45,
+  dailyGoalPct: 8,
+  dailyStopPct: 4,
   autoPause: true,
-  maxPositions: 3,
+  maxPositions: 2,
   smartExitEnabled: true,
-  smartExitMinProfitPct: 1.2,
-  smartExitGivebackPct: 35,
+  smartExitMinProfitPct: 0.7,
+  smartExitGivebackPct: 25,
 };
 
 export type JevMarket = {
@@ -208,12 +208,19 @@ export function scoreJev(market: JevMarket, weights: JevWeights, now = Date.now(
     },
   ];
   const antiTop = antiTopCheck(market.klines);
+  const weakMomentum = m.change5 <= -0.3 || m.volumeRatio < 1.15;
+  const momentumReason =
+    m.change5 <= -0.3
+      ? `Momentum 5m negativo (${m.change5.toFixed(2)}%)`
+      : m.volumeRatio < 1.15
+        ? `Volume insuficiente (${Math.round((m.volumeRatio - 1) * 100)}% vs média)`
+        : undefined;
   const score = reasons.reduce((sum, reason) => sum + reason.pts, 0);
   return {
     score,
     reasons,
-    safe: antiTop.ok,
-    safeReason: !antiTop.ok ? antiTop.reason : undefined,
+    safe: antiTop.ok && !weakMomentum,
+    safeReason: !antiTop.ok ? antiTop.reason : momentumReason,
     change5: m.change5,
     change15: m.change15,
     volumeRatio: m.volumeRatio,
@@ -250,11 +257,12 @@ export function evaluateJevExit(
     >,
 ): JevExit {
   const peak = Math.max(position.peak, price);
-  const trailed = position.trailed || price >= position.entry * (1 + settings.trailTrigger / 100);
-  const trailingStop = trailed ? peak * (1 - settings.trailDistance / 100) : position.sl;
-  const effectiveStop = Math.max(position.sl, trailingStop);
   const profitPct = position.entry > 0 ? (price / position.entry - 1) * 100 - 0.2 : 0; // net approx after roundtrip fees
   const peakProfitPct = Math.max(position.peakProfitPct ?? 0, profitPct);
+  const trailed = position.trailed || price >= position.entry * (1 + settings.trailTrigger / 100);
+  const trailingStop = trailed ? peak * (1 - settings.trailDistance / 100) : position.sl;
+  const breakEvenLock = peakProfitPct >= 0.6 ? position.entry * 1.003 : position.sl;
+  const effectiveStop = Math.min(position.tp, Math.max(position.sl, trailingStop, breakEvenLock));
   if (price >= position.tp)
     return { action: "tp", peak, trailed, sl: effectiveStop, peakProfitPct, reason: "Take Profit" };
   if (price <= effectiveStop) {
