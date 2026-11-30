@@ -478,6 +478,86 @@ export function SettingsModal({
           </section>
 
           <section>
+            <h3 className="mb-3 text-sm font-semibold">Perfis prontos</h3>
+            <p className="mb-3 text-[11px] text-muted-foreground">
+              Aplique um preset e ajuste depois se quiser. Perfis afetam risco, entradas e saídas.
+            </p>
+            <div className="grid gap-2 sm:grid-cols-3">
+              {[
+                {
+                  id: "moderado",
+                  name: "Moderado",
+                  desc: "Menor risco, mais seletivo",
+                  cfg: {
+                    trigger: 90,
+                    allocation: 0.05,
+                    tp: 2.5,
+                    sl: 1.2,
+                    trailTrigger: 1.2,
+                    trailDistance: 0.5,
+                    dailyGoalPct: 5,
+                    dailyStopPct: 3,
+                    maxPositions: 2,
+                    smartExitEnabled: true,
+                    smartExitMinProfitPct: 0.8,
+                    smartExitGivebackPct: 30,
+                    weights: { volume: 30, rsi: 25, breakout: 20, book: 25 },
+                  },
+                },
+                {
+                  id: "medio",
+                  name: "Médio",
+                  desc: "Equilíbrio risco/retorno",
+                  cfg: {
+                    trigger: 85,
+                    allocation: 0.1,
+                    tp: 4,
+                    sl: 2,
+                    trailTrigger: 1.8,
+                    trailDistance: 0.8,
+                    dailyGoalPct: 10,
+                    dailyStopPct: 5,
+                    maxPositions: 3,
+                    smartExitEnabled: true,
+                    smartExitMinProfitPct: 1.2,
+                    smartExitGivebackPct: 35,
+                    weights: { volume: 30, rsi: 20, breakout: 25, book: 25 },
+                  },
+                },
+                {
+                  id: "alavancado",
+                  name: "Alavancado",
+                  desc: "Agressivo, mira lucros explosivos",
+                  cfg: {
+                    trigger: 75,
+                    allocation: 0.25,
+                    tp: 8,
+                    sl: 3.5,
+                    trailTrigger: 3,
+                    trailDistance: 1.2,
+                    dailyGoalPct: 20,
+                    dailyStopPct: 10,
+                    maxPositions: 5,
+                    smartExitEnabled: true,
+                    smartExitMinProfitPct: 2,
+                    smartExitGivebackPct: 40,
+                    weights: { volume: 35, rsi: 15, breakout: 30, book: 20 },
+                  },
+                },
+              ].map((p) => (
+                <button
+                  key={p.id}
+                  onClick={() => onSettings(p.cfg)}
+                  className="rounded-lg border border-border bg-muted/50 p-3 text-left hover:border-primary hover:bg-primary/10"
+                >
+                  <span className="block text-sm font-bold">{p.name}</span>
+                  <span className="text-[11px] text-muted-foreground">{p.desc}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+
+          <section>
             <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold">
               <Bot className="h-4 w-4 text-primary" />
               Ajuste fino da IA Jev
