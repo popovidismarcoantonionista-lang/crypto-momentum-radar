@@ -278,9 +278,9 @@ export function haltReason(
   start: number,
   goalPct: number,
   stopPct: number,
-  losses: number,
+  _losses: number,
 ): "meta" | "stop" | "perdas" | null {
-  if (start > 0 && pnl <= (-start * stopPct) / 100 + 1e-9) return "stop";
-  if (start > 0 && pnl >= (start * goalPct) / 100 - 1e-9) return "meta";
-  return losses >= 3 ? "perdas" : null;
+  if (stopPct > 0 && start > 0 && pnl <= (-start * stopPct) / 100 + 1e-9) return "stop";
+  if (goalPct > 0 && start > 0 && pnl >= (start * goalPct) / 100 - 1e-9) return "meta";
+  return null;
 }

@@ -329,7 +329,7 @@ export function useTradingEngine(
         setRun(false);
         log(
           "warn",
-          `[KILL SWITCH] ${ledger.halt === "meta" ? "Meta diária atingida" : ledger.halt === "stop" ? "Stop diário atingido" : "3 perdas consecutivas"}. Novas entradas bloqueadas.`,
+          `[KILL SWITCH] ${ledger.halt === "meta" ? "Meta diária atingida" : "Stop diário atingido"}. Novas entradas bloqueadas.`,
         );
       }
     },
@@ -953,9 +953,7 @@ export function useTradingEngine(
       ? "STOP DIÁRIO ATINGIDO"
       : ledger.halt === "meta"
         ? "META DIÁRIA ATINGIDA"
-        : ledger.halt === "perdas"
-          ? "3 PERDAS CONSECUTIVAS"
-          : state.legacyPosition
+        : state.legacyPosition
             ? "CONFERIR POSIÇÃO ANTERIOR"
             : ledger.positions.length
               ? `${ledger.positions.length} POSIÇÃO(ÕES)`
@@ -966,21 +964,24 @@ export function useTradingEngine(
                   : "ROBÔ PAUSADO";
   const metrics = performance(ledger.records, ledger.equity);
   const updateSettings = (patch: Partial<Settings>) => {
-    if (busy.current || state.paper.positions.length || state.live.positions.length) {
-      log(
-        "warn",
-        "Ajustes bloqueados durante posições abertas ou execução; feche as operações primeiro.",
-      );
+    if (busy.current) {
+      log("warn", "Aguarde a execução atual terminar antes de ajustar.");
       return;
     }
     if (patch.real && !activeKeys()) {
-      const exName = state.settings.exchange === "MEXC" ? "MEXC" : state.settings.exchange === "OKX" ? "OKX" : "Gate.io";
-      log("warn", `Conecte a ${exName} antes de selecionar dinheiro real.`);      return;
+      const exName =
+        state.settings.exchange === "MEXC"
+          ? "MEXC"
+          : state.settings.exchange === "OKX"
+            ? "OKX"
+            : "Gate.io";
+      log("warn", `Conecte a ${exName} antes de selecionar dinheiro real.`);
+      return;
     }
     const next = {
       ...state.settings,
       ...patch,
-      handMode: "percent" as const,
+      handMode: patch.handMode ?? state.settings.handMode,
       intervalSeconds: 5,
       autoPause: true,
       maxPositions: Math.max(
@@ -1004,8 +1005,6 @@ export function useTradingEngine(
         next.tp,
         next.sl,
         next.fixedUsdt,
-        next.dailyGoalPct,
-        next.dailyStopPct,
         next.trailTrigger,
         next.trailDistance,
         next.maxPositions,

@@ -228,11 +228,7 @@ function Dashboard() {
           <div className="flex items-center gap-2 rounded-lg border border-sell/40 bg-sell/15 px-4 py-3 text-xs font-semibold text-sell">
             <ShieldAlert className="h-4 w-4" />
             Kill Switch ativo:{" "}
-            {engine.halt === "meta"
-              ? "Meta diária atingida"
-              : engine.halt === "stop"
-                ? "Stop diário atingido"
-                : "3 perdas consecutivas"}
+            {engine.halt === "meta" ? "Meta diária atingida" : "Stop diário atingido"}
             . Motor pausado automaticamente; novas entradas bloqueadas.
           </div>
         )}

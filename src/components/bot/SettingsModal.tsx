@@ -764,8 +764,8 @@ export function SettingsModal({
               </div>
             </div>
             <p className="mt-4 rounded-lg border border-primary/20 bg-primary/5 p-3 text-xs text-muted-foreground">
-              <span className="font-semibold text-foreground">Kill Switch automático ativo:</span>{" "}
-              pausa ao atingir meta diária, stop diário ou 3 perdas consecutivas.
+              <span className="font-semibold text-foreground">Proteção diária:</span>{" "}
+              pausa ao atingir meta diária ou stop diário (se configurados).
             </p>
             <p className="mt-2 text-xs text-muted-foreground">
               Trava R/R: a IA Jev só entra se o TP estimado for &gt;= 2,5x o custo total (taxas
