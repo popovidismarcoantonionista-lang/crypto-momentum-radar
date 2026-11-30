@@ -741,14 +741,15 @@ export function useTradingEngine(
           recordBlock(ledger, best.id, result, best.score, best.reasons);
           return;
         }
-        if (result.fill.notional > intended + 1e-8) {
+        const maxHand = Math.max(intended, Math.min(ledger.cash * 0.35, intended * 4));
+        if (result.fill.notional > maxHand + 1e-8) {
           recordBlock(
             ledger,
             best.id,
             {
               ok: false,
               status: "Bloqueada por Ordem Mínima",
-              reason: "Mínimo do par excede a mão proporcional; aumente o percentual ou a banca",
+              reason: `Mínimo do par (${result.fill.notional.toFixed(2)} USDT) excede o limite da mão; aumente a banca ou o percentual`,
             },
             best.score,
             best.reasons,
