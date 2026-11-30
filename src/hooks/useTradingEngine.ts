@@ -75,6 +75,7 @@ export type Candidate = {
   leadAge?: number;
   blockedStatus?: BlockStatus;
   blockReason?: string;
+  minQuote?: number;
 };
 export type Log = {
   t: number;
@@ -526,6 +527,11 @@ export function useTradingEngine(
         save();
       }
       const list: Candidate[] = [];
+      const intendedHand =
+        settings.handMode === "fixed"
+          ? Math.min(settings.fixedUsdt, ledger.cash)
+          : proportionalHand(ledger.cash, settings.allocation);
+      const maxHand = Math.max(intendedHand, Math.min(ledger.cash * 0.35, intendedHand * 4));
       for (const item of Object.values(gate.market.current)) {
         const filter = prefilter(item, item.quoteVolume, now);
         const spread = spreadOf(item);
@@ -545,6 +551,7 @@ export function useTradingEngine(
             blockedStatus: filter.status,
             blockReason: filter.reason,
             extra: `Vol $${Math.round(item.quoteVolume / 1000)}k`,
+            ...(item.rules?.minQuote ? { minQuote: item.rules.minQuote } : {}),
           });
           if (runningRef.current) recordBlock(ledger, item.symbol, filter);
           continue;
@@ -586,21 +593,32 @@ export function useTradingEngine(
               },
             ]
           : analysis.reasons;
+        const minQuote = item.rules?.minQuote;
+        const handBlocked = typeof minQuote === "number" && minQuote > maxHand + 1e-8;
         list.push({
           id: item.symbol,
           label: item.symbol,
           source: "GATE",
           price: item.price,
           change: item.change24,
-          score: Math.min(100, analysis.score + bonus),
+          score: handBlocked ? 0 : Math.min(100, analysis.score + bonus),
           reasons,
-          safe: analysis.safe,
-          safeReason: analysis.safeReason,
+          safe: handBlocked ? false : analysis.safe,
+          safeReason: handBlocked
+            ? `Ordem mínima ${minQuote.toFixed(2)} USDT acima da mão (até ${maxHand.toFixed(2)} USDT)`
+            : analysis.safeReason,
           quoteVolume: item.quoteVolume,
           spread,
           leadBonus: bonus,
           leadAge: age,
           extra: `Vol $${Math.round(item.quoteVolume / 1000)}k`,
+          ...(typeof minQuote === "number" ? { minQuote } : {}),
+          ...(handBlocked
+            ? {
+                blockedStatus: "Bloqueada por Ordem Mínima" as const,
+                blockReason: `Ordem mínima ${minQuote.toFixed(2)} USDT acima da mão`,
+              }
+            : {}),
         });
       }
       for (const pair of dex.pairs.current) {
@@ -735,7 +753,10 @@ export function useTradingEngine(
           recordBlock(ledger, best.id, filter, best.score, best.reasons);
           return;
         }
-        const intended = proportionalHand(ledger.cash, settings.allocation);
+        const intended =
+          settings.handMode === "fixed"
+            ? Math.min(settings.fixedUsdt, ledger.cash)
+            : proportionalHand(ledger.cash, settings.allocation);
         const result = buyPaper(book, book.rules, ledger.cash, intended, Date.now());
         if (!result.ok) {
           recordBlock(ledger, best.id, result, best.score, best.reasons);

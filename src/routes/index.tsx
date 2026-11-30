@@ -471,11 +471,21 @@ function Metric({
 
 function GateScanner({ engine }: { engine: ReturnType<typeof useTradingEngine> }) {
   const [query, setQuery] = useState("");
+  const [onlyCompatible, setOnlyCompatible] = useState(false);
   const pairs = engine.candidates.filter((candidate) => candidate.source === "GATE");
+  const intendedHand =
+    engine.settings.handMode === "fixed"
+      ? Math.min(engine.settings.fixedUsdt, engine.cash)
+      : engine.cash * engine.settings.allocation;
+  const maxHand = Math.max(intendedHand, Math.min(engine.cash * 0.35, intendedHand * 4));
   const q = query.trim().toUpperCase();
-  const filtered = q
-    ? pairs.filter((c) => c.id.includes(q.replace(/[-/]/g, "_")) || c.label.toUpperCase().includes(q))
-    : pairs;
+  const filtered = pairs.filter((c) => {
+    if (q && !c.id.includes(q.replace(/[-/]/g, "_")) && !c.label.toUpperCase().includes(q))
+      return false;
+    if (onlyCompatible && typeof c.minQuote === "number" && c.minQuote > maxHand + 1e-8)
+      return false;
+    return true;
+  });
   const normalizeSymbol = (value: string) => {
     const raw = value.trim().toUpperCase().replace(/[-/\s]/g, "_");
     if (!raw) return "";
@@ -508,12 +518,21 @@ function GateScanner({ engine }: { engine: ReturnType<typeof useTradingEngine> }
           Travar
         </button>
       </div>
-      <button
-        onClick={() => engine.updateSettings({ lock: "AUTO" })}
-        className={`mb-2 w-full rounded-md px-2 py-1.5 text-[10px] font-bold ${engine.settings.lock === "AUTO" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}
-      >
-        AUTO-CAÇADOR — PARES USDT FILTRADOS
-      </button>
+      <div className="mb-2 flex gap-2">
+        <button
+          onClick={() => engine.updateSettings({ lock: "AUTO" })}
+          className={`flex-1 rounded-md px-2 py-1.5 text-[10px] font-bold ${engine.settings.lock === "AUTO" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}
+        >
+          AUTO-CAÇADOR — PARES USDT FILTRADOS
+        </button>
+        <button
+          onClick={() => setOnlyCompatible((v) => !v)}
+          className={`shrink-0 rounded-md border px-2 py-1.5 text-[10px] font-bold ${onlyCompatible ? "border-primary bg-primary/15 text-primary" : "border-border bg-card text-muted-foreground hover:bg-accent"}`}
+          title={`Mostrar só pares com mínimo <= ${maxHand.toFixed(2)} USDT`}
+        >
+          Cabe na mão
+        </button>
+      </div>
       {engine.settings.lock !== "AUTO" && (
         <div className="mb-2 rounded-md border border-primary/30 bg-primary/10 px-2 py-1.5 text-[10px] text-primary">
           Par travado: <span className="font-bold">{engine.settings.lock.replace("_USDT", "")}</span> · operação automática ativa
