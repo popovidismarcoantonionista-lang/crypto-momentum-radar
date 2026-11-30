@@ -619,9 +619,7 @@ export function useTradingEngine(
           extra: `Liq $${Math.round(pair.liquidity / 1000)}k · Vol5m $${Math.round(pair.vol5m).toLocaleString("pt-BR")}`,
         });
       }
-      list.sort((a, b) =>
-        a.id === "PEARL_USDT" ? -1 : b.id === "PEARL_USDT" ? 1 : b.score - a.score,
-      );
+      list.sort((a, b) => b.score - a.score);
       setCandidates(list);
       let equityValue = ledger.cash;
       for (const pos of ledger.positions) {
@@ -916,7 +914,9 @@ export function useTradingEngine(
     ledger = state.settings.real ? state.live : state.paper;
   const selectedId =
     ledger.positions[0]?.id ??
-    (state.settings.lock !== "AUTO" ? state.settings.lock : "PEARL_USDT");
+    (state.settings.lock !== "AUTO"
+      ? state.settings.lock
+      : candidates.find((c) => c.source === "GATE")?.id ?? "BTC_USDT");
   const selected =
     candidates.find((c) => c.id === selectedId) ??
     candidates.find((c) => c.source === "GATE") ??

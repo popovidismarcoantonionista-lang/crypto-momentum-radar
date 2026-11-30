@@ -260,7 +260,7 @@ function Dashboard() {
                   onClick={() => setScannerTab("GATE")}
                   className={`rounded-md px-2 py-2 text-xs font-bold ${scannerTab === "GATE" ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
                 >
-                  Gate.io + PEARL
+                  Gate.io Spot
                 </button>
                 <button
                   onClick={() => setScannerTab("DEX")}
@@ -510,11 +510,6 @@ function GateScanner({ engine }: { engine: ReturnType<typeof useTradingEngine> }
               >
                 <div className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-2">
                   <span className="min-w-0 truncate text-xs font-semibold">
-                    {candidate.id === "PEARL_USDT" && (
-                      <span className="mr-1 rounded bg-primary/15 px-1 text-[8px] text-primary">
-                        PRIORIDADE
-                      </span>
-                    )}
                     {candidate.label.replace("_USDT", "")}
                   </span>
                   <span

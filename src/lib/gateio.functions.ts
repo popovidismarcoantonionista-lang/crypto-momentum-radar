@@ -241,7 +241,7 @@ export const getGateMarket = createServerFn({ method: "GET" }).handler(
       .sort((a, b) => Number(b.quote_volume) - Number(a.quote_volume))
       .slice(0, 12)
       .map((ticker) => ticker.currency_pair);
-    const symbols = [...new Set(["PEARL_USDT", ...memeSymbols, ...movers, ...active, ...topVolume])]
+    const symbols = [...new Set([...memeSymbols, ...movers, ...active, ...topVolume])]
       .filter((symbol) => available.has(symbol))
       .slice(0, 30);
     await loadRules(symbols);
@@ -282,13 +282,13 @@ export const getGateMarket = createServerFn({ method: "GET" }).handler(
         };
       }
     });
-    markets.sort((a, b) =>
-      a.symbol === "PEARL_USDT"
-        ? -1
-        : b.symbol === "PEARL_USDT"
-          ? 1
-          : b.quoteVolume - a.quoteVolume,
-    );
+    markets.sort((a, b) => {
+      const aMeme = MEMES.includes(a.symbol.replace("_USDT", "")) ? 1 : 0;
+      const bMeme = MEMES.includes(b.symbol.replace("_USDT", "")) ? 1 : 0;
+      const aScore = Math.abs(a.change24) * Math.log10(a.quoteVolume + 10) + aMeme * 50;
+      const bScore = Math.abs(b.change24) * Math.log10(b.quoteVolume + 10) + bMeme * 50;
+      return bScore - aScore;
+    });
     return { markets, usdBrl: brlResult, fetchedAt: Date.now(), failed };
   },
 );
